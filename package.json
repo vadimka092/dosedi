@@ -1,6 +1,6 @@
 {
   "name": "food-delivery-app",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Food Delivery Service",
   "main": "app.js",
   "scripts": {

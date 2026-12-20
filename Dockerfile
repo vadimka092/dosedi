@@ -7,6 +7,7 @@ RUN npm install --omit=dev
 
 COPY app.js ./
 COPY views ./views
+COPY public ./public
 
 RUN chown -R node:node /app
 

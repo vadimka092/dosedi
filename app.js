@@ -10,6 +10,18 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Чтобы сервер понимал данные из форм
 app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.use((req, res, next) => {
+  res.locals.version = '0.0.4';
+  next();
+});
+
+app.get('/error', (req, res) => {
+  res.render('error', {
+    message: 'Пример отказа: название блюда не может быть пустым. Заказ не создан.'
+  });
+});
 
 // Подключение к PostgreSQL через переменную окружения из docker-compose.yml
 const pool = new Pool({
