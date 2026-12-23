@@ -4,31 +4,21 @@ const { Pool } = require('pg');
 
 const app = express();
 
-// Настройка шаблонизатора EJS
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Чтобы сервер понимал данные из форм
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((req, res, next) => {
-  res.locals.version = '0.0.4';
+  res.locals.version = '0.0.5';
   next();
 });
 
-app.get('/error', (req, res) => {
-  res.render('error', {
-    message: 'Пример отказа: название блюда не может быть пустым. Заказ не создан.'
-  });
-});
-
-// Подключение к PostgreSQL через переменную окружения из docker-compose.yml
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
-// Создание таблиц при первом запуске
 async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS customers (
@@ -46,24 +36,34 @@ async function initDb() {
       status TEXT NOT NULL DEFAULT 'new',
       customer_id INTEGER NOT NULL REFERENCES customers(id)
     );
+
+    CREATE TABLE IF NOT EXISTS order_events (
+      id SERIAL PRIMARY KEY,
+      event_type TEXT NOT NULL DEFAULT 'order_created',
+      order_id INTEGER NOT NULL REFERENCES orders(id),
+      dish TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 
-// 1. Главная страница
+// Главная
 app.get('/', (req, res) => {
   res.render('index');
 });
 
-// 2. Форма создания заказа (GET)
+// Форма создания
 app.get('/orders/new', (req, res) => {
   res.render('new');
 });
 
-// 2. Обработка формы создания заказа (POST)
+// Обработка формы создания заказа + запись события
 app.post('/orders', async (req, res, next) => {
   const { dish, quantity, address, name, phone } = req.body;
 
-  // Ошибочный сценарий: пустое название блюда
   if (!dish || dish.trim() === '') {
     return res.render('error', {
       message: 'Название блюда не может быть пустым. Заказ не создан.'
@@ -76,14 +76,17 @@ app.post('/orders', async (req, res, next) => {
   try {
     await client.query('BEGIN');
 
+    const customerName = name || 'Без имени';
+
     const customerResult = await client.query(
       'INSERT INTO customers (name, phone) VALUES ($1, $2) RETURNING id',
-      [name || 'Без имени', phone || 'Не указан']
+      [customerName, phone || 'Не указан']
     );
 
-    await client.query(
+    const orderResult = await client.query(
       `INSERT INTO orders (dish, quantity, address, customer_id)
-       VALUES ($1, $2, $3, $4)`,
+       VALUES ($1, $2, $3, $4)
+       RETURNING id`,
       [
         dish.trim(),
         qty,
@@ -92,8 +95,17 @@ app.post('/orders', async (req, res, next) => {
       ]
     );
 
+    const orderId = orderResult.rows[0].id;
+    const message = `Создан заказ №${orderId}: «${dish.trim()}» (${qty} шт.) для клиента ${customerName}`;
+
+    await client.query(
+      `INSERT INTO order_events (event_type, order_id, dish, customer_name, message)
+       VALUES ('order_created', $1, $2, $3, $4)`,
+      [orderId, dish.trim(), customerName, message]
+    );
+
     await client.query('COMMIT');
-    res.redirect('/orders');
+    res.redirect('/events');
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);
@@ -102,7 +114,7 @@ app.post('/orders', async (req, res, next) => {
   }
 });
 
-// 3. Просмотр списка заказов (GET)
+// Список заказов
 app.get('/orders', async (req, res, next) => {
   try {
     const result = await pool.query(`
@@ -126,7 +138,27 @@ app.get('/orders', async (req, res, next) => {
   }
 });
 
-// Страница ошибки БД
+// Новый экран ЛР5: уведомления о событиях
+app.get('/events', async (req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT id, event_type, order_id, dish, customer_name, message, status, created_at
+      FROM order_events
+      ORDER BY id DESC
+    `);
+    res.render('events', { events: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Страница /error
+app.get('/error', (req, res) => {
+  res.render('error', {
+    message: 'Пример отказа: название блюда не может быть пустым. Заказ не создан.'
+  });
+});
+
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).render('error', {
@@ -134,7 +166,6 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Запуск сервера после создания таблиц
 const PORT = process.env.PORT || 8081;
 
 initDb()

@@ -2,7 +2,7 @@ name: mispisit-fomenkov
 
 services:
   app:
-    image: vadimka092/fooddelivery-app:0.0.4
+    image: vadimka092/fooddelivery-app:0.0.5
     ports:
       - "8081:8081"
     environment:
