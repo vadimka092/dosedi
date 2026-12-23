@@ -1,18 +1,53 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><meta charset="UTF-8"><title>Новый заказ</title></head>
-<body style="font-family: Arial; margin: 40px;">
-    <h2>Оформить новый заказ</h2>
-    <form action="/orders" method="POST">
-        <label>Название блюда (обязательно):</label><br>
-        <input type="text" name="dish" style="width: 300px; padding: 5px;"><br><br>
-        
-        <label>Адрес доставки:</label><br>
-        <input type="text" name="address" style="width: 300px; padding: 5px;"><br><br>
-        
-        <button type="submit" style="padding: 8px 20px;">Отправить заказ</button>
-    </form>
-    <br>
-    <a href="/">← На главную</a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Новый заказ — версия <%= version %></title>
+  <link rel="stylesheet" href="/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+  <div class="container">
+    <a class="navbar-brand" href="/">Сервис доставки еды</a>
+    <div class="navbar-nav">
+      <a class="nav-link" href="/orders">Заказы</a>
+      <a class="nav-link" href="/orders/new">Новый заказ</a>
+      <a class="nav-link" href="/error">Пример отказа</a>
+      <a class="nav-link" href="/events">Уведомления</a>
+    </div>
+    <span class="navbar-text text-white ms-auto">версия <%= version %></span>
+  </div>
+</nav>
+<div class="container mt-4">
+  <h1>Новый заказ</h1>
+  <form action="/orders" method="POST" class="row g-3">
+    <div class="col-md-6">
+      <label class="form-label">Название блюда</label>
+      <input name="dish" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Количество</label>
+      <input name="quantity" type="number" min="1" value="1" class="form-control">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Адрес доставки</label>
+      <input name="address" class="form-control">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Имя клиента</label>
+      <input name="name" class="form-control" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label">Телефон</label>
+      <input name="phone" class="form-control" required>
+    </div>
+    <div class="col-12">
+      <button type="submit" class="btn btn-primary">Оформить заказ</button>
+      <a href="/orders" class="btn btn-secondary">Отмена</a>
+    </div>
+  </form>
+</div>
 </body>
 </html>
