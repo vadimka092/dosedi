@@ -2,7 +2,7 @@ name: mispisit-fomenkov
 
 services:
   app:
-    image: vadimka092/fooddelivery-app:0.0.4
+    image: vadimka092/fooddelivery-app:0.0.6
     ports:
       - "8081:8081"
     environment:
@@ -25,6 +25,30 @@ services:
       timeout: 3s
       retries: 30
       start_period: 5s
+
+  backup:
+    image: postgres:16
+    profiles: ["tools"]
+    environment:
+      PGPASSWORD: app
+    volumes:
+      - ./backup:/backup
+    command: pg_dump -h db -U app -d app --clean --if-exists -f /backup/app.sql
+    depends_on:
+      db:
+        condition: service_healthy
+
+  restore:
+    image: postgres:16
+    profiles: ["tools"]
+    environment:
+      PGPASSWORD: app
+    volumes:
+      - ./backup:/backup
+    command: psql -h db -U app -d app -f /backup/app.sql
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   dbdata:

@@ -5,11 +5,10 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm install --omit=dev
 
-COPY app.js ./
-COPY views ./views
-COPY public ./public
-
-RUN chown -R node:node /app
+COPY --chown=node:node app.js knexfile.js ./
+COPY --chown=node:node views ./views
+COPY --chown=node:node public ./public
+COPY --chown=node:node migrations ./migrations
 
 ENV NODE_ENV=production
 ENV PORT=8081

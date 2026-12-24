@@ -14,6 +14,7 @@
     <div class="navbar-nav">
       <a class="nav-link" href="/orders">Заказы</a>
       <a class="nav-link" href="/orders/new">Новый заказ</a>
+      <a class="nav-link" href="/events">Уведомления</a>
       <a class="nav-link" href="/error">Пример отказа</a>
     </div>
     <span class="navbar-text text-white ms-auto">версия <%= version %></span>
@@ -35,6 +36,7 @@
           <th>Блюдо</th>
           <th>Кол-во</th>
           <th>Адрес</th>
+          <th>Комментарий</th>
           <th>Клиент</th>
           <th>Телефон</th>
           <th>Статус</th>
@@ -48,6 +50,7 @@
           <td><%= o.dish %></td>
           <td><%= o.quantity %></td>
           <td><%= o.address %></td>
+          <td><%= o.comment || '—' %></td>
           <td><%= o.customer_name %></td>
           <td><%= o.customer_phone %></td>
           <td><span class="badge bg-secondary"><%= o.status %></span></td>
