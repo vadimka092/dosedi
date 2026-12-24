@@ -1,8 +1,7 @@
 # Сервис доставки еды (Food Delivery Service)
 
-Веб-приложение для приёма заказов на доставку еды, просмотра списка заказов и уведомлений о событиях.
-
-Текущая версия: **0.0.6**.
+Веб-приложение для автоматизации приема заказов, управления меню и отслеживания статуса доставки. 
+В рамках Лабораторной работы №4 реализованы три ключевые функции: создание заказа, просмотр списка и обработка ошибок.
 
 ## Реализованные функции
 
@@ -38,13 +37,4 @@ Pull Request: https://github.com/vadimka092/dosedi/pull/4
 Образ: vadimka092/fooddelivery-app:0.0.6
 
 ```bash
-git clone -b lab5 https://github.com/vadimka092/dosedi
-cd dosedi
-docker compose up -d
-git checkout lab6
-docker compose up -d
-docker compose run --rm backup
-docker compose down -v
-docker compose up -d db
-docker compose run --rm restore
-docker compose up -d
+docker pull vadimka092/fooddelivery-app:0.0.4
