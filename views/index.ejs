@@ -23,9 +23,36 @@
 <div class="container mt-4">
   <div class="p-5 mb-4 bg-light rounded-3">
     <h1 class="display-5">Сервис доставки еды</h1>
-    <p class="lead">Версия <%= version %>. Оформление заказа и просмотр списка.</p>
+    <p class="lead">Версия <%= version %>. Оформление заказов, поиск и уведомления.</p>
     <a class="btn btn-primary btn-lg" href="/orders/new">Создать заказ</a>
     <a class="btn btn-outline-secondary btn-lg" href="/orders">Список заказов</a>
+  </div>
+
+  <div class="row text-center">
+    <div class="col-md-3 mb-3">
+      <div class="card p-3">
+        <div class="fw-bold">Заказы</div>
+        <div class="display-6 text-primary"><%= stats.orders %></div>
+      </div>
+    </div>
+    <div class="col-md-3 mb-3">
+      <div class="card p-3">
+        <div class="fw-bold">Позиции</div>
+        <div class="display-6 text-primary"><%= stats.items %></div>
+      </div>
+    </div>
+    <div class="col-md-3 mb-3">
+      <div class="card p-3">
+        <div class="fw-bold">События</div>
+        <div class="display-6 text-primary"><%= stats.events %></div>
+      </div>
+    </div>
+    <div class="col-md-3 mb-3">
+      <div class="card p-3">
+        <div class="fw-bold">Клиенты</div>
+        <div class="display-6 text-primary"><%= stats.customers %></div>
+      </div>
+    </div>
   </div>
 </div>
 </body>

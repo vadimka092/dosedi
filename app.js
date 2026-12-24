@@ -12,7 +12,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((req, res, next) => {
-  res.locals.version = '0.0.6';
+  res.locals.version = '0.0.7';
   next();
 });
 
@@ -20,9 +20,29 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
 
-// Главная
-app.get('/', (req, res) => {
-  res.render('index');
+// Главная со статистикой
+app.get('/', async (req, res, next) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM orders) AS orders,
+        (SELECT COALESCE(SUM(quantity), 0) FROM orders) AS items,
+        (SELECT COUNT(*) FROM order_events) AS events,
+        (SELECT COUNT(*) FROM customers) AS customers
+    `);
+
+    const row = result.rows[0];
+    const stats = {
+      orders: Number(row.orders),
+      items: Number(row.items),
+      events: Number(row.events),
+      customers: Number(row.customers)
+    };
+
+    res.render('index', { stats });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Форма создания
@@ -30,7 +50,7 @@ app.get('/orders/new', (req, res) => {
   res.render('new');
 });
 
-// Создание заказа + событие уведомления
+// Создание заказа + событие
 app.post('/orders', async (req, res, next) => {
   const { dish, quantity, address, name, phone, comment } = req.body;
 
@@ -86,32 +106,56 @@ app.post('/orders', async (req, res, next) => {
   }
 });
 
-// Список заказов
+// Список заказов + поиск
 app.get('/orders', async (req, res, next) => {
   try {
-    const result = await pool.query(`
-      SELECT
-        o.id,
-        o.dish,
-        o.quantity,
-        o.address,
-        o.comment,
-        o.created_at,
-        o.status,
-        c.name AS customer_name,
-        c.phone AS customer_phone
-      FROM orders o
-      JOIN customers c ON c.id = o.customer_id
-      ORDER BY o.id DESC
-    `);
+    const q = (req.query.q || '').trim();
 
-    res.render('list', { orders: result.rows });
+    let result;
+    if (q) {
+      const pattern = `%${q}%`;
+      result = await pool.query(
+        `SELECT
+          o.id,
+          o.dish,
+          o.quantity,
+          o.address,
+          o.comment,
+          o.created_at,
+          o.status,
+          c.name AS customer_name,
+          c.phone AS customer_phone
+        FROM orders o
+        JOIN customers c ON c.id = o.customer_id
+        WHERE o.dish ILIKE $1 OR c.name ILIKE $1
+        ORDER BY o.id DESC`,
+        [pattern]
+      );
+    } else {
+      result = await pool.query(`
+        SELECT
+          o.id,
+          o.dish,
+          o.quantity,
+          o.address,
+          o.comment,
+          o.created_at,
+          o.status,
+          c.name AS customer_name,
+          c.phone AS customer_phone
+        FROM orders o
+        JOIN customers c ON c.id = o.customer_id
+        ORDER BY o.id DESC
+      `);
+    }
+
+    res.render('list', { orders: result.rows, query: q });
   } catch (err) {
     next(err);
   }
 });
 
-// Уведомления о событиях
+// Уведомления
 app.get('/events', async (req, res, next) => {
   try {
     const result = await pool.query(`
@@ -125,7 +169,7 @@ app.get('/events', async (req, res, next) => {
   }
 });
 
-// Страница /error
+// Ошибка-пример
 app.get('/error', (req, res) => {
   res.render('error', {
     message: 'Пример отказа: название блюда не может быть пустым. Заказ не создан.'
