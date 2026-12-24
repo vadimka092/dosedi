@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const { Pool } = require('pg');
+const knex = require('knex')(require('./knexfile'));
 
 const app = express();
 
@@ -11,44 +12,13 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.use((req, res, next) => {
-  res.locals.version = '0.0.5';
+  res.locals.version = '0.0.6';
   next();
 });
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL
 });
-
-async function initDb() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS customers (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      phone TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS orders (
-      id SERIAL PRIMARY KEY,
-      dish TEXT NOT NULL,
-      quantity INTEGER NOT NULL DEFAULT 1,
-      address TEXT,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      status TEXT NOT NULL DEFAULT 'new',
-      customer_id INTEGER NOT NULL REFERENCES customers(id)
-    );
-
-    CREATE TABLE IF NOT EXISTS order_events (
-      id SERIAL PRIMARY KEY,
-      event_type TEXT NOT NULL DEFAULT 'order_created',
-      order_id INTEGER NOT NULL REFERENCES orders(id),
-      dish TEXT NOT NULL,
-      customer_name TEXT NOT NULL,
-      message TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'new',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
-}
 
 // Главная
 app.get('/', (req, res) => {
@@ -60,9 +30,9 @@ app.get('/orders/new', (req, res) => {
   res.render('new');
 });
 
-// Обработка формы создания заказа + запись события
+// Создание заказа + событие уведомления
 app.post('/orders', async (req, res, next) => {
-  const { dish, quantity, address, name, phone } = req.body;
+  const { dish, quantity, address, name, phone, comment } = req.body;
 
   if (!dish || dish.trim() === '') {
     return res.render('error', {
@@ -71,6 +41,7 @@ app.post('/orders', async (req, res, next) => {
   }
 
   const qty = parseInt(quantity, 10) || 1;
+  const cleanComment = comment && comment.trim() !== '' ? comment.trim() : null;
   const client = await pool.connect();
 
   try {
@@ -84,14 +55,15 @@ app.post('/orders', async (req, res, next) => {
     );
 
     const orderResult = await client.query(
-      `INSERT INTO orders (dish, quantity, address, customer_id)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO orders (dish, quantity, address, customer_id, comment)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id`,
       [
         dish.trim(),
         qty,
         address || 'Самовывоз',
-        customerResult.rows[0].id
+        customerResult.rows[0].id,
+        cleanComment
       ]
     );
 
@@ -105,7 +77,7 @@ app.post('/orders', async (req, res, next) => {
     );
 
     await client.query('COMMIT');
-    res.redirect('/events');
+    res.redirect('/orders');
   } catch (err) {
     await client.query('ROLLBACK');
     next(err);
@@ -123,6 +95,7 @@ app.get('/orders', async (req, res, next) => {
         o.dish,
         o.quantity,
         o.address,
+        o.comment,
         o.created_at,
         o.status,
         c.name AS customer_name,
@@ -138,7 +111,7 @@ app.get('/orders', async (req, res, next) => {
   }
 });
 
-// Новый экран ЛР5: уведомления о событиях
+// Уведомления о событиях
 app.get('/events', async (req, res, next) => {
   try {
     const result = await pool.query(`
@@ -168,13 +141,13 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 8081;
 
-initDb()
+knex.migrate.latest()
   .then(() => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`Server running on port ${PORT}`);
     });
   })
   .catch((err) => {
-    console.error('DB init error:', err);
+    console.error('Migration error:', err);
     process.exit(1);
   });
